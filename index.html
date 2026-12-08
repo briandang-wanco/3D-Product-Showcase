@@ -4,27 +4,100 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>3D Product Showcase</title>
+  <link rel="icon" href="data:,">
   <style>
+    :root {
+      --ink: #1d2126;
+      --muted: #5b636d;
+      --accent: #b84a0e;
+    }
     html, body {
       margin: 0;
       height: 100%;
       overflow: hidden;
-      background: #111;
-      font-family: system-ui, sans-serif;
-      color: #eee;
+      background: #e3e6ea;
+      font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+      color: var(--ink);
     }
-    canvas {
+    #viewer canvas {
       display: block;
       touch-action: none; /* let OrbitControls handle touch drags */
     }
-    #hint {
+    .panel {
       position: fixed;
+      top: 20px;
+      left: 20px;
+      width: 290px;
+      padding: 18px 20px;
+      background: rgba(255, 255, 255, 0.85);
+      backdrop-filter: blur(8px);
+      border-radius: 12px;
+      box-shadow: 0 6px 24px rgba(0, 0, 0, 0.08);
+    }
+    .eyebrow {
+      margin: 0 0 4px;
+      font-size: 12px;
+      font-weight: 600;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--accent);
+    }
+    h1 {
+      margin: 0 0 6px;
+      font-size: 20px;
+      line-height: 1.25;
+    }
+    .sub {
+      margin: 0 0 14px;
+      font-size: 14px;
+      line-height: 1.4;
+      color: var(--muted);
+    }
+    .specs {
+      display: grid;
+      grid-template-columns: auto 1fr;
+      gap: 6px 14px;
+      margin: 0 0 16px;
+      font-size: 13px;
+    }
+    .specs dt { color: var(--muted); }
+    .specs dd { margin: 0; font-weight: 500; font-variant-numeric: tabular-nums; }
+    button {
+      width: 100%;
+      padding: 10px 14px;
+      border: 0;
+      border-radius: 8px;
+      background: var(--accent);
+      color: #fff;
+      font: inherit;
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    button:hover { background: #9c3f0b; }
+    button:focus-visible { outline: 3px solid #f3a36b; outline-offset: 2px; }
+    #hint, #credit {
+      position: fixed;
+      margin: 0;
+      font-size: 13px;
+      color: var(--muted);
+      pointer-events: none;
+    }
+    #hint {
       bottom: 16px;
       width: 100%;
       text-align: center;
-      font-size: 14px;
-      opacity: 0.6;
-      pointer-events: none;
+    }
+    #credit {
+      right: 16px;
+      bottom: 40px;
+      max-width: 300px;
+      font-size: 11px;
+      text-align: right;
+    }
+    @media (max-width: 640px) {
+      .panel { top: 12px; left: 12px; right: 12px; width: auto; padding: 14px 16px; }
+      .sub, .specs, #credit { display: none; }
     }
   </style>
   <script type="importmap">
@@ -37,64 +110,26 @@
   </script>
 </head>
 <body>
-  <div id="hint">Drag to spin · Scroll or pinch to zoom</div>
+  <div id="viewer"></div>
 
-  <script type="module">
-    import * as THREE from 'three';
-    import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+  <section class="panel">
+    <p class="eyebrow">Wanco · Model WTMMB</p>
+    <h1>Full-Matrix Message Sign</h1>
+    <p class="sub">Solar-powered portable message board on a towable trailer.</p>
+    <dl class="specs">
+      <dt>Display</dt><dd>48 × 27 amber LED pixels</dd>
+      <dt>Cabinet</dt><dd>138″ × 75″ × 12″</dd>
+      <dt>Deployed height</dt><dd>13′ 3″</dd>
+      <dt>Rotation</dt><dd>360° on the tower</dd>
+      <dt>Power</dt><dd>130 W solar, 4 × 6 V batteries</dd>
+      <dt>Weight</dt><dd>≈ 2,100 lb</dd>
+    </dl>
+    <button id="toggle-mode" type="button">Stow for travel</button>
+  </section>
 
-    // Renderer
-    const renderer = new THREE.WebGLRenderer({ antialias: true });
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
-    renderer.setSize(window.innerWidth, window.innerHeight);
-    document.body.appendChild(renderer.domElement);
+  <p id="credit">Approximate model built from Wanco’s published WTMMB spec sheet (WSD-1001, Jan 2016). Not engineering CAD.</p>
+  <p id="hint">Drag to rotate · Scroll or pinch to zoom · Right-drag to pan</p>
 
-    // Scene and camera
-    const scene = new THREE.Scene();
-    scene.background = new THREE.Color(0x111111);
-
-    const camera = new THREE.PerspectiveCamera(50, window.innerWidth / window.innerHeight, 0.1, 100);
-    camera.position.set(3, 2.5, 4);
-
-    // Lights
-    scene.add(new THREE.HemisphereLight(0xffffff, 0x444444, 1.5));
-    const keyLight = new THREE.DirectionalLight(0xffffff, 2);
-    keyLight.position.set(5, 8, 6);
-    scene.add(keyLight);
-
-    // Cube: one material per face, in BoxGeometry's order (+x, -x, +y, -y, +z, -z)
-    const faceColors = [
-      0xe74c3c, // right  - red
-      0xe67e22, // left   - orange
-      0xf1c40f, // top    - yellow
-      0x2ecc71, // bottom - green
-      0x3498db, // front  - blue
-      0x9b59b6, // back   - purple
-    ];
-    const materials = faceColors.map(
-      (color) => new THREE.MeshStandardMaterial({ color, roughness: 0.5 })
-    );
-    const cube = new THREE.Mesh(new THREE.BoxGeometry(1.5, 1.5, 1.5), materials);
-    scene.add(cube);
-
-    // Mouse / touch controls
-    const controls = new OrbitControls(camera, renderer.domElement);
-    controls.enableDamping = true;
-    controls.enablePan = false;
-    controls.minDistance = 2.5;
-    controls.maxDistance = 12;
-
-    // Keep the canvas sized to the window
-    window.addEventListener('resize', () => {
-      camera.aspect = window.innerWidth / window.innerHeight;
-      camera.updateProjectionMatrix();
-      renderer.setSize(window.innerWidth, window.innerHeight);
-    });
-
-    renderer.setAnimationLoop(() => {
-      controls.update();
-      renderer.render(scene, camera);
-    });
-  </script>
+  <script type="module" src="src/main.js"></script>
 </body>
 </html>
