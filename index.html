@@ -5,18 +5,96 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>3D Product Showcase</title>
   <style>
-    body {
+    html, body {
       margin: 0;
-      min-height: 100vh;
-      display: grid;
-      place-items: center;
-      font-family: system-ui, sans-serif;
+      height: 100%;
+      overflow: hidden;
       background: #111;
+      font-family: system-ui, sans-serif;
       color: #eee;
     }
+    canvas {
+      display: block;
+      touch-action: none; /* let OrbitControls handle touch drags */
+    }
+    #hint {
+      position: fixed;
+      bottom: 16px;
+      width: 100%;
+      text-align: center;
+      font-size: 14px;
+      opacity: 0.6;
+      pointer-events: none;
+    }
   </style>
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+      }
+    }
+  </script>
 </head>
 <body>
-  <h1>Hello, world!</h1>
+  <div id="hint">Drag to spin · Scroll or pinch to zoom</div>
+
+  <script type="module">
+    import * as THREE from 'three';
+    import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+
+    // Renderer
+    const renderer = new THREE.WebGLRenderer({ antialias: true });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    document.body.appendChild(renderer.domElement);
+
+    // Scene and camera
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x111111);
+
+    const camera = new THREE.PerspectiveCamera(50, window.innerWidth / window.innerHeight, 0.1, 100);
+    camera.position.set(3, 2.5, 4);
+
+    // Lights
+    scene.add(new THREE.HemisphereLight(0xffffff, 0x444444, 1.5));
+    const keyLight = new THREE.DirectionalLight(0xffffff, 2);
+    keyLight.position.set(5, 8, 6);
+    scene.add(keyLight);
+
+    // Cube: one material per face, in BoxGeometry's order (+x, -x, +y, -y, +z, -z)
+    const faceColors = [
+      0xe74c3c, // right  - red
+      0xe67e22, // left   - orange
+      0xf1c40f, // top    - yellow
+      0x2ecc71, // bottom - green
+      0x3498db, // front  - blue
+      0x9b59b6, // back   - purple
+    ];
+    const materials = faceColors.map(
+      (color) => new THREE.MeshStandardMaterial({ color, roughness: 0.5 })
+    );
+    const cube = new THREE.Mesh(new THREE.BoxGeometry(1.5, 1.5, 1.5), materials);
+    scene.add(cube);
+
+    // Mouse / touch controls
+    const controls = new OrbitControls(camera, renderer.domElement);
+    controls.enableDamping = true;
+    controls.enablePan = false;
+    controls.minDistance = 2.5;
+    controls.maxDistance = 12;
+
+    // Keep the canvas sized to the window
+    window.addEventListener('resize', () => {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+    });
+
+    renderer.setAnimationLoop(() => {
+      controls.update();
+      renderer.render(scene, camera);
+    });
+  </script>
 </body>
 </html>
